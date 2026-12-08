@@ -925,3 +925,125 @@ test('Surgery 3: ui-runtime narrows [role="dialog"] Ch9 trigger to Host Settings
     globalThis.cancelAnimationFrame = prevCaf;
   }
 });
+
+test('Class-A GPU/DOM hotpath refactor: WebGL2 uniform/viewport/waveTex caching, 1000Hz pointermove coalescing, and O(1) sidecar iframe skip', () => {
+  // 1) ripple-core WebGL2 BrandHorizon uniform & viewport caching
+  const glCalls = { viewport: 0, useProgram: 0, clearColor: 0, u1f: 0, u2f: 0, u3f: 0, u4f: 0, draw: 0 };
+  const mockGlowGl = {
+    VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4, COLOR_BUFFER_BIT: 16384, TRIANGLES: 4,
+    createShader: () => ({}), shaderSource() {}, compileShader() {}, getShaderParameter: () => true, deleteShader() {},
+    createProgram: () => ({}), attachShader() {}, linkProgram() {}, getProgramParameter: () => true, deleteProgram() {},
+    useProgram() { glCalls.useProgram++; },
+    getUniformLocation: (_p, name) => ({ name }),
+    viewport() { glCalls.viewport++; },
+    clearColor() { glCalls.clearColor++; },
+    clear() {},
+    uniform1f() { glCalls.u1f++; },
+    uniform2f() { glCalls.u2f++; },
+    uniform3f() { glCalls.u3f++; },
+    uniform4f() { glCalls.u4f++; },
+    drawArrays() { glCalls.draw++; },
+    isContextLost: () => false,
+  };
+  const glowCanvas = {
+    width: 640, height: 220, clientWidth: 640, clientHeight: 220, className: 'ag-cs-conv-glow',
+    ownerDocument: { hidden: false },
+    getContext: (k) => (k === 'webgl2' ? mockGlowGl : null),
+  };
+  const glow = rippleCore.mountBrandHorizonGlow(glowCanvas, { width: 640, height: 220, dpr: 1, conv: true });
+  assert.equal(glow.mode, 'webgl2');
+  assert.equal(glow.draw(1000, { dark: true, strength: 0.8, reach: 0.45, prism: 0.3, speed: 1, spectrum: 'default' }), true);
+  const afterFirst = { ...glCalls };
+  for (let i = 1; i <= 20; i++) {
+    glow.draw(1000 + i * 16, { dark: true, strength: 0.8, reach: 0.45, prism: 0.3, speed: 1, spectrum: 'default' });
+  }
+  assert.equal(glCalls.viewport, afterFirst.viewport, 'Steady-state horizon frames must not re-issue gl.viewport');
+  assert.equal(glCalls.useProgram, afterFirst.useProgram, 'Steady-state horizon frames must not re-bind gl.useProgram');
+  assert.equal(glCalls.u2f, afterFirst.u2f, 'Steady-state horizon frames must not re-upload uRes');
+  assert.equal(glCalls.u3f, afterFirst.u3f, 'Steady-state horizon frames must skip all 11 static vec3 palette uniforms');
+  assert.equal(glCalls.u4f, afterFirst.u4f, 'Steady-state horizon frames must skip unchanged vec4 uniforms');
+  assert.ok(glCalls.u1f - afterFirst.u1f <= 42, `Expected <=2 changing scalar uniforms per steady frame, got ${glCalls.u1f - afterFirst.u1f} across 20 frames`);
+  glow.dispose();
+
+  // 2) vial-core WebGL2 uniform/viewport/flat-waveTex caching & cached matchMedia
+  const vialCore = require(path.join(ROOT, 'vial-core.js'));
+  const vCalls = { viewport: 0, useProgram: 0, texSub: 0, u1f: 0, u3fv: 0, u4fv: 0, mm: 0 };
+  const mockVialGl = {
+    VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4, COLOR_BUFFER_BIT: 16384, TRIANGLE_STRIP: 5,
+    ARRAY_BUFFER: 1, STATIC_DRAW: 1, FLOAT: 1, TEXTURE_2D: 1, TEXTURE0: 0, NEAREST: 1, LINEAR: 2, CLAMP_TO_EDGE: 3, RGBA: 4, UNSIGNED_BYTE: 5,
+    createShader: () => ({}), shaderSource() {}, compileShader() {}, getShaderParameter: () => true, deleteShader() {},
+    createProgram: () => ({}), attachShader() {}, linkProgram() {}, getProgramParameter: () => true, deleteProgram() {},
+    createBuffer: () => ({}), bindBuffer() {}, bufferData() {}, getAttribLocation: () => 0, enableVertexAttribArray() {}, vertexAttribPointer() {},
+    createTexture: () => ({}), activeTexture() {}, bindTexture() {}, texParameteri() {}, texImage2D() {}, deleteTexture() {}, deleteBuffer() {},
+    texSubImage2D() { vCalls.texSub++; },
+    useProgram() { vCalls.useProgram++; },
+    getUniformLocation: (_p, n) => ({ n }),
+    viewport() { vCalls.viewport++; },
+    clearColor() {}, clear() {}, uniform1i() {},
+    uniform1f() { vCalls.u1f++; },
+    uniform2f() {}, uniform3f() {},
+    uniform3fv() { vCalls.u3fv++; },
+    uniform2fv() {},
+    uniform4fv() { vCalls.u4fv++; },
+    drawArrays() {}, isContextLost: () => false,
+  };
+  const vDom = createLiteDom();
+  const vWin = { matchMedia: () => { vCalls.mm++; return { matches: false }; }, addEventListener() {}, removeEventListener() {} };
+  const vCanvas = {
+    width: 96, height: 220, ownerDocument: vDom.doc,
+    getContext: (k) => (k === 'webgl2' ? mockVialGl : null),
+    addEventListener() {}, removeEventListener() {},
+  };
+  const vial = vialCore.mountPhysicalWaterVial(vCanvas, { doc: vDom.doc, win: vWin, fill: 0.46, streaming: false });
+  const vBoot = { ...vCalls };
+  for (let i = 0; i < 15; i++) vial.step(0.016);
+  assert.equal(vCalls.viewport, vBoot.viewport, 'Steady vial frames must not re-issue gl.viewport');
+  assert.equal(vCalls.useProgram, vBoot.useProgram, 'Steady vial frames must not re-bind gl.useProgram');
+  assert.equal(vCalls.texSub, vBoot.texSub, 'Flat-wave vial frames must skip redundant waveTex texSubImage2D uploads');
+  assert.equal(vCalls.u3fv, vBoot.u3fv, 'Steady vial frames must skip unchanged vec3 tint/wallpaper uniforms');
+  assert.equal(vCalls.mm, 1, `matchMedia must be cached across frames (got ${vCalls.mm} calls)`);
+  vial.agitate(2.0);
+  vial.step(0.016);
+  assert.ok(vCalls.texSub > vBoot.texSub, 'Agitated wave must immediately resume waveTex texSubImage2D upload');
+  vial.dispose();
+
+  // 3) prism-rim-canvas 1000Hz pointermove burst skips redundant isRimOn/getAmbientIntensity while rAF is queued
+  const rDom = createLiteDom();
+  const box = rDom.doc.createElement('div');
+  box.setAttribute('data-ag-cs-prism-box', '1');
+  rDom.doc.body.appendChild(box);
+  let ambCalls = 0, rimRaf = null;
+  const prevDoc = globalThis.document, prevWin = globalThis.window, prevRaf = globalThis.requestAnimationFrame, prevCaf = globalThis.cancelAnimationFrame;
+  globalThis.document = rDom.doc;
+  globalThis.window = { addEventListener() {}, removeEventListener() {}, devicePixelRatio: 1 };
+  globalThis.requestAnimationFrame = (cb) => { rimRaf = cb; return 42; };
+  globalThis.cancelAnimationFrame = () => { rimRaf = null; };
+  try {
+    const ctl = createPrismRimCanvasController({
+      isDestroyed: () => false, isDarkTheme: () => true, motionReduced: () => false,
+      getMinFrameGapMs: () => 0, getAmbientIntensity: () => { ambCalls++; return 1; },
+      canMountRealCanvas: () => false, setAttrIfChanged() {}, runGuardedMut: (fn) => fn(),
+    });
+    for (let i = 0; i < 20; i++) ctl.onPointerMove({ clientX: 100 + i, clientY: 100 + i, target: box });
+    assert.ok(typeof rimRaf === 'function', 'First pointermove must schedule rAF');
+    assert.equal(ambCalls, 1, `Coalesced raw pointermove events while rAF is queued must not re-run isRimOn/getAmbientIntensity (got ${ambCalls})`);
+    ctl.teardown();
+  } finally {
+    globalThis.document = prevDoc; globalThis.window = prevWin;
+    globalThis.requestAnimationFrame = prevRaf; globalThis.cancelAnimationFrame = prevCaf;
+  }
+
+  // 4) host-workbench-enhancer O(1) sidecar iframe skip when document has 0 iframes
+  const eDom = createLiteDom();
+  let qsaSidecarCalls = 0;
+  const origQsa = eDom.doc.querySelectorAll.bind(eDom.doc);
+  eDom.doc.getElementsByTagName = (t) => (String(t).toLowerCase() === 'iframe' ? [] : []);
+  eDom.doc.querySelectorAll = (sel) => { if (String(sel).includes('sidecar-iframe')) qsaSidecarCalls++; return origQsa(sel); };
+  const enh = createHostEnhancerController({
+    doc: eDom.doc, win: { addEventListener() {}, removeEventListener() {}, location: { origin: 'http://localhost' } },
+    getLang: () => 'zh-CN', t: () => ({}), isConvRunning: () => false, getConfig: () => ({ motionLevel: 'ultra' }),
+  });
+  enh.sync();
+  assert.equal(qsaSidecarCalls, 0, 'syncSidecarThemeBridge must short-circuit via O(1) getElementsByTagName when 0 iframes exist');
+  enh.destroy();
+});

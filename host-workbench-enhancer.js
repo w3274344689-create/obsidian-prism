@@ -445,12 +445,13 @@
 
     function querySidecarIframes() {
       if (!doc || typeof doc.querySelectorAll !== 'function') return [];
+      if (typeof doc.getElementsByTagName === 'function' && doc.getElementsByTagName('iframe').length === 0) return [];
       const list = doc.querySelectorAll('iframe[data-testid="sidecar-iframe"], [data-testid="sidecar-iframe-slot"] iframe');
       return list && list.length ? Array.from(list) : [];
     }
 
     function isIframeHidden(f, rectHint = null) {
-      if (!f || f.hidden === true || ga(f, 'aria-hidden') === 'true') return true;
+      if (!f || f.hidden === true || ga(f, 'aria-hidden') === 'true' || f.style?.display === 'none' || f.style?.visibility === 'hidden') return true;
       const cached =
         rectHint && (rectHint.width !== undefined || rectHint.height !== undefined)
           ? rectHint
@@ -1197,11 +1198,15 @@ if (scrollGlideRaf && win?.cancelAnimationFrame) { try { win.cancelAnimationFram
 scrollGlideRaf = 0;
 if (typeof scrollGlideCleanup === 'function') { try { scrollGlideCleanup(); } catch {} scrollGlideCleanup = null; }
 }
+let rmFn = null, rmMql = null;
 const isReducedMotionNow = () => {
 if ((getConfig() || {}).motionLevel === 'off' || ga(doc?.documentElement, 'data-ag-cs-motion') === 'off') return true;
 if (typeof win?.__agPrismReducedMotion === 'function') return Boolean(win.__agPrismReducedMotion(doc, win));
 if (ga(doc?.documentElement, 'data-ag-cs-ignore-rm') === '1') return false;
-return Boolean(win?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+const mm = win?.matchMedia;
+if (typeof mm !== 'function') return false;
+if (rmFn !== mm || !rmMql) { rmFn = mm; try { rmMql = mm('(prefers-reduced-motion: reduce)'); } catch { rmMql = null; } }
+return Boolean(rmMql?.matches);
 };
 function findLocalScrollViewport(btnEl) {
 for (let cur = btnEl?.parentElement; cur && cur !== doc.body && cur !== doc.documentElement; cur = cur.parentElement) {

@@ -4,86 +4,24 @@
 })(typeof globalThis !== 'undefined' ? globalThis : window, function () {
   const M = Math;
   const RIPPLE = {
-    fontSize: 10,
-    cellWidth: 7,
-    cellHeight: 15,
-    changeRate: 2,
-    digitRatio: 0.3,
-    cloudScale: 100,
-    cloudCoverage: 1,
-    cloudSoftness: 0.1,
-    cloudDrift: 8,
-    idleAlphaLight: 0.172,
-    idleAlphaDark: 0.13,
-    speedNear: 1100,
-    speedFar: 80,
-    speedFalloff: 240,
-    damping: 1,
-    borderCells: 6,
-    turbulence: 0.45,
-    turbulenceScale: 180,
-    sourceFrequency: 6,
-    sourceRadius: 36,
-    sourceAmplitude: 1.4,
-    waveGain: 3.5,
-    glowDecay: 1.2,
-    glowAlpha: 0.3,
-    waveAlpha: 0.85,
-    patchScale: 60,
-    patchFloor: 0.3,
-    edgeFeather: 0.05,
-    breathPeriod: 10.5,
-    breathDepth: 0.24,
-    breathScale: 280,
-    calmAlpha: 0.45,
-    calmFeather: 36,
-    lightAlphaScale: 0.72,
-    lightInkCool: [74, 90, 118],
-    lightWaveCool: [37, 99, 235],
-    lightCoolMix: 0.68,
-    waveAlphaCap: 0.7,
-    injectSoftness: 0.8,
-    injectLoadDecay: 0.9,
-    heightKnee: 0.9,
-    heightCap: 1.6,
-
-    auraTint: 0.48,
-    auraLift: 0.78,
-    prismTint: 0.68,
-    prismCap: 0.74,
-    prismBands: 3,
-    prismSlopeScale: 60,
-    prismThreshold: 0.20,
-    nebulaTint: 0.58,
-    nebulaLift: 1.08,
-    nebulaFrameMs: 28,
-    idleUploadMs: 500,
-    nebulaPeriods: [8.4, 10.8, 12.8],
+    fontSize: 10, cellWidth: 7, cellHeight: 15, changeRate: 2, digitRatio: 0.3,
+    cloudScale: 100, cloudCoverage: 1, cloudSoftness: 0.1, cloudDrift: 8,
+    idleAlphaLight: 0.172, idleAlphaDark: 0.13, speedNear: 1100, speedFar: 80, speedFalloff: 240,
+    damping: 1, borderCells: 6, turbulence: 0.45, turbulenceScale: 180,
+    sourceFrequency: 6, sourceRadius: 36, sourceAmplitude: 1.4, waveGain: 3.5,
+    glowDecay: 1.2, glowAlpha: 0.3, waveAlpha: 0.85, patchScale: 60, patchFloor: 0.3,
+    edgeFeather: 0.05, breathPeriod: 10.5, breathDepth: 0.24, breathScale: 280,
+    calmAlpha: 0.45, calmFeather: 36, lightAlphaScale: 0.72,
+    lightInkCool: [74, 90, 118], lightWaveCool: [37, 99, 235], lightCoolMix: 0.68,
+    waveAlphaCap: 0.7, injectSoftness: 0.8, injectLoadDecay: 0.9, heightKnee: 0.9, heightCap: 1.6,
+    auraTint: 0.48, auraLift: 0.78, prismTint: 0.68, prismCap: 0.74, prismBands: 3, prismSlopeScale: 60, prismThreshold: 0.20,
+    nebulaTint: 0.58, nebulaLift: 1.08, nebulaFrameMs: 28, idleUploadMs: 500, nebulaPeriods: [8.4, 10.8, 12.8],
   };
-  const WAVE_STEP = 1 / 600;
-  const MAX_ADVANCE = 0.05;
-  const REST_HEIGHT = 0.003;
-  const DIGITS = '0123456789';
-  const LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const GLYPHS = DIGITS + LETTERS;
-  const COVERAGE_TO_THRESHOLD = 0.39;
-  const INVISIBLE_ALPHA = 0.01;
-  const TAU = M.PI * 2;
-  const SPECTRUM = [
-    [66, 133, 244],
-    [155, 114, 203],
-    [234, 67, 53],
-    [251, 188, 4],
-  ];
-  // 白昼高饱和宝石四色（Royal Cobalt #2563EB / Iris #7C3AED / Coral #EA4335 / Amber #D97706）
-  const SPECTRUM_LIGHT = [
-    [37, 99, 235],
-    [124, 58, 237],
-    [234, 67, 53],
-    [217, 119, 6],
-  ];
-  const PRISM_LEVELS = 7;
-  const HUE_LEVELS = 32;
+  const WAVE_STEP = 1 / 600, MAX_ADVANCE = 0.05, REST_HEIGHT = 0.003, COVERAGE_TO_THRESHOLD = 0.39, INVISIBLE_ALPHA = 0.01, TAU = M.PI * 2;
+  const DIGITS = '0123456789', LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', GLYPHS = DIGITS + LETTERS;
+  const SPECTRUM = [[66, 133, 244], [155, 114, 203], [234, 67, 53], [251, 188, 4]];
+  const SPECTRUM_LIGHT = [[37, 99, 235], [124, 58, 237], [234, 67, 53], [217, 119, 6]];
+  const PRISM_LEVELS = 7, HUE_LEVELS = 32;
   const TANH_LUT = new Float32Array(513);
   for (let i = 0; i < 513; i++) TANH_LUT[i] = M.tanh(i * 0.01);
   const fTanh = (x) => { const a = x < 0 ? -x : x, v = a >= 5.12 ? 1 : TANH_LUT[(a * 100 + 0.5) | 0]; return x < 0 ? -v : v; };
@@ -703,13 +641,25 @@ color = vec4(rgb * a, a);
     for (const n of uniformNames) u[n] = gl.getUniformLocation(prog, n);
     return { prog, u };
   }
+  const mkUC = (gl) => {
+    let c = [];
+    const uV = (i, l, v, n) => {
+      if (!l || typeof (n === 3 ? gl.uniform3f : gl.uniform4f) !== 'function') return;
+      const p = c[i];
+      if (p && p[0] === v[0] && p[1] === v[1] && p[2] === v[2] && (n === 3 || p[3] === v[3])) return;
+      c[i] = p ? (p[0] = v[0], p[1] = v[1], p[2] = v[2], n === 4 && (p[3] = v[3]), p) : n === 3 ? [v[0], v[1], v[2]] : [v[0], v[1], v[2], v[3]];
+      n === 3 ? gl.uniform3f(l, v[0], v[1], v[2]) : gl.uniform4f(l, v[0], v[1], v[2], v[3]);
+    };
+    return { rst() { c = []; }, u1(i, l, v) { if (l && c[i] !== v) { c[i] = v; gl.uniform1f(l, v); } }, u3: (i, l, v) => uV(i, l, v, 3), u4: (i, l, v) => uV(i, l, v, 4) };
+  };
   function createWebGL2Renderer(canvas, columns, rows) {
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false });
     if (!gl || gl.isContextLost?.()) return null;
     const atlasCanvas = canvas.ownerDocument.createElement('canvas'), atlasContext = atlasCanvas.getContext('2d');
     if (!atlasContext) return null;
     let cols = columns, rowsN = rows, data = new Uint8Array(cols * rowsN * 4);
-    let program, cellTexture, atlasTexture, uniforms, atlasKey = '';
+    let program, cellTexture, atlasTexture, uniforms, atlasKey = '', vW = -1, vH = -1, gC = -1, gR = -1, cDpr = -1;
+    const uc = mkUC(gl);
     const createTex = (unit, filter) => {
       const tex = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -726,7 +676,8 @@ color = vec4(rgb * a, a);
       allocCellTex(); atlasTexture = createTex(1, gl.LINEAR);
       gl.uniform1i(uniforms.cells, 0); gl.uniform1i(uniforms.atlas, 1);
       if (uniforms.uIdleMetrics) gl.uniform4f(uniforms.uIdleMetrics, RIPPLE.cellWidth, RIPPLE.cellHeight, 1 / RIPPLE.cloudScale, 1 / RIPPLE.breathScale);
-      atlasKey = '';
+      gl.clearColor(0, 0, 0, 0);
+      atlasKey = ''; vW = vH = gC = gR = cDpr = -1; uc.rst();
     }
     function buildAtlas(font, dpr) {
       const key = font + '|' + dpr;
@@ -743,31 +694,28 @@ color = vec4(rgb * a, a);
       atlasKey = key;
     }
     try { build(); } catch { try { free(); } catch {} return null; }
-    const u3 = (l, v) => { if (l) gl.uniform3f(l, v[0], v[1], v[2]); }, u4 = (l, v) => { if (l) gl.uniform4f(l, v[0], v[1], v[2], v[3]); };
     const api = {
       mode: 'webgl2', gpuIdleMod: true, data, build,
       resize(nc, nr) {
         if (!program || gl.isContextLost?.() || nc <= 0 || nr <= 0) return false;
-        cols = nc; rowsN = nr; data = new Uint8Array(cols * rowsN * 4); api.data = data; allocCellTex(); return true;
+        cols = nc; rowsN = nr; data = new Uint8Array(cols * rowsN * 4); api.data = data; allocCellTex(); gC = gR = -1; return true;
       },
       isContextLost: () => Boolean(gl.isContextLost?.()),
       draw(palette, dpr, uploadCells = true) {
         if (!program || gl.isContextLost?.()) return;
         const p = packFieldDrawParams(palette, dpr);
         buildAtlas(p.font, dpr);
-        gl.viewport(0, 0, canvas.width, canvas.height);
-        gl.uniform2f(uniforms.size, canvas.width, canvas.height);
-        gl.uniform2f(uniforms.grid, cols, rowsN);
-        gl.uniform2f(uniforms.cellPixels, RIPPLE.cellWidth * dpr, RIPPLE.cellHeight * dpr);
-        u3(uniforms.ink, p.ink); u3(uniforms.wave, p.wave);
-        u4(uniforms.aura, p.aura); u4(uniforms.optics, p.optics);
-        gl.uniform1f(uniforms.auraLift, p.auraLift); gl.uniform1f(uniforms.auraPhase, p.auraPhase); gl.uniform1f(uniforms.lightMode, p.lightMode);
-        u3(uniforms.uSpec0, p.sp0); u3(uniforms.uSpec1, p.sp1); u3(uniforms.uSpec2, p.sp2); u3(uniforms.uSpec3, p.sp3);
-        u4(uniforms.uIdleParams, p.idle); u4(uniforms.neb0, p.n0); u4(uniforms.neb1, p.n1); u4(uniforms.neb2, p.n2);
-        u4(uniforms.nebOpt, p.nOpt); gl.uniform1f(uniforms.nebulaLift, p.nLift);
-        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cellTexture);
-        if (uploadCells !== false) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rowsN, gl.RGBA, gl.UNSIGNED_BYTE, data);
-        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (vW !== canvas.width || vH !== canvas.height) { vW = canvas.width; vH = canvas.height; gl.viewport(0, 0, vW, vH); gl.uniform2f(uniforms.size, vW, vH); }
+        if (gC !== cols || gR !== rowsN) { gC = cols; gR = rowsN; gl.uniform2f(uniforms.grid, cols, rowsN); }
+        if (cDpr !== dpr) { cDpr = dpr; gl.uniform2f(uniforms.cellPixels, RIPPLE.cellWidth * dpr, RIPPLE.cellHeight * dpr); }
+        const { u1, u3, u4 } = uc, u = uniforms;
+        u3(0, u.ink, p.ink); u3(1, u.wave, p.wave); u4(2, u.aura, p.aura); u4(3, u.optics, p.optics);
+        u1(4, u.auraLift, p.auraLift); u1(5, u.auraPhase, p.auraPhase); u1(6, u.lightMode, p.lightMode);
+        u3(7, u.uSpec0, p.sp0); u3(8, u.uSpec1, p.sp1); u3(9, u.uSpec2, p.sp2); u3(10, u.uSpec3, p.sp3);
+        u4(11, u.uIdleParams, p.idle); u4(12, u.neb0, p.n0); u4(13, u.neb1, p.n1); u4(14, u.neb2, p.n2);
+        u4(15, u.nebOpt, p.nOpt); u1(16, u.nebulaLift, p.nLift);
+        if (uploadCells !== false) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cellTexture); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, cols, rowsN, gl.RGBA, gl.UNSIGNED_BYTE, data); }
+        gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
       },
       dispose(keep) { free(); if (!keep) try { gl.getExtension?.('WEBGL_lose_context')?.loseContext?.(); } catch {} },
     };
@@ -1807,7 +1755,8 @@ void main() {
   const _HCL = { 0: [.839, .933, 1], 1: _HSL[1], 5: _HSL[5] };
   const _HHA = { 0: [.19956, .36224, .92312], 1: [.635, .247, .141], 5: [.267, .318, .4] };
   const _HG3 = 'baseA,baseB,prismA,prismB,lightA,lightB,surgeLead,chimeLead,hotAnchor,semA,semB'.split(',');
-  const _uCap = (k) => 'u' + k[0].toUpperCase() + k.slice(1);
+  const _HG3U = _HG3.map((k) => 'u' + k[0].toUpperCase() + k.slice(1));
+  const _EX_KS = 'reach,prism,surge,speed,spectrum,accent,semantic,ambientIntensity,continuous,wpPalette,conv'.split(',');
   let _wp = null, _convMode = false;
   const _c01 = (v) => M.max(0, M.min(1, v));
   const _n3 = (v) => {
@@ -1851,31 +1800,29 @@ void main() {
   function createBrandHorizonGLRenderer(canvas) {
     const gl = canvas?.getContext?.('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: false }) || null;
     if (!gl || gl.isContextLost?.()) return null;
-    let prog = null, u = {};
+    let prog = null, u = {}, vW = -1, vH = -1;
+    const uc = mkUC(gl);
     const free = () => { if (prog) gl.deleteProgram(prog); prog = null; };
     function build() {
       free();
-      const built = linkGlProgram(gl, GLOW_VERT_SHADER, HORIZON_FRAGMENT_SHADER, 'uRes,uDpr,uTime,uDark,uReach,uIntensity,uPresence,uPrism,uSurge,uSpeed,uSpectrum,uSemantic,uPre0,uPre1,uSpecModes'.split(',').concat(_HG3.map(_uCap)));
-      prog = built.prog; u = built.u;
+      const built = linkGlProgram(gl, GLOW_VERT_SHADER, HORIZON_FRAGMENT_SHADER, 'uRes,uDpr,uTime,uDark,uReach,uIntensity,uPresence,uPrism,uSurge,uSpeed,uSpectrum,uSemantic,uPre0,uPre1,uSpecModes'.split(',').concat(_HG3U));
+      prog = built.prog; u = built.u; vW = vH = -1; uc.rst(); gl.clearColor(0, 0, 0, 0);
     }
     try { build(); } catch { try { free(); } catch {} return null; }
-    const u1 = (loc, v) => { if (loc) gl.uniform1f(loc, v); };
-    const u3 = (loc, v) => { if (loc && typeof gl.uniform3f === 'function') gl.uniform3f(loc, v[0], v[1], v[2]); };
-    const u4 = (loc, v) => { if (loc && typeof gl.uniform4f === 'function') gl.uniform4f(loc, v[0], v[1], v[2], v[3]); };
     return {
       mode: 'webgl2', build, isContextLost: () => !!(gl.isContextLost?.()),
-      clear() { if (!prog || gl.isContextLost?.()) return; gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); },
+      clear() { if (!prog || gl.isContextLost?.()) return; if (vW !== canvas.width || vH !== canvas.height) { vW = canvas.width; vH = canvas.height; gl.viewport(0, 0, vW, vH); } gl.clear(gl.COLOR_BUFFER_BIT); },
       draw(w, h, dpr, timeSec, dark, intensity, presence, reach = DEFAULT_HORIZON_AURA.reach, prism = 0, surge = 0, speed = 1, spectrumCode = 0, semanticCode = 0) {
         if (!prog || gl.isContextLost?.()) return;
         const hu = computeHorizonUniforms(dark, presence, prism, surge, speed, spectrumCode, semanticCode);
-        gl.viewport(0, 0, w, h); gl.useProgram(prog);
-        gl.uniform2f(u.uRes, w, h); u1(u.uDpr, dpr); u1(u.uTime, timeSec);
-        u1(u.uDark, dark ? 1 : 0); u1(u.uReach, reach); u1(u.uIntensity, intensity);
-        u1(u.uPresence, presence); u1(u.uPrism, prism); u1(u.uSurge, surge);
-        u1(u.uSpeed, speed); u1(u.uSpectrum, spectrumCode); u1(u.uSemantic, semanticCode);
-        u4(u.uPre0, hu.pre0); u4(u.uPre1, hu.pre1); u4(u.uSpecModes, hu.modes);
-        for (const k of _HG3) u3(u[_uCap(k)], hu[k]);
-        gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (vW !== w || vH !== h) { vW = w; vH = h; gl.viewport(0, 0, w, h); gl.uniform2f(u.uRes, w, h); }
+        const { u1, u3, u4 } = uc;
+        u1(0, u.uDpr, dpr); u1(1, u.uTime, timeSec); u1(2, u.uDark, dark ? 1 : 0); u1(3, u.uReach, reach);
+        u1(4, u.uIntensity, intensity); u1(5, u.uPresence, presence); u1(6, u.uPrism, prism); u1(7, u.uSurge, surge);
+        u1(8, u.uSpeed, speed); u1(9, u.uSpectrum, spectrumCode); u1(10, u.uSemantic, semanticCode);
+        u4(11, u.uPre0, hu.pre0); u4(12, u.uPre1, hu.pre1); u4(13, u.uSpecModes, hu.modes);
+        for (let i = 0; i < _HG3.length; i++) u3(14 + i, u[_HG3U[i]], hu[_HG3[i]]);
+        gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
       },
       dispose(keep) { free(); if (!keep) try { gl.getExtension?.('WEBGL_lose_context')?.loseContext?.(); } catch {} },
     };
@@ -2025,7 +1972,8 @@ void main() {
     const extRen = opts.externalRenderer || null, cf = clampFinite, mx = M.max, mn = M.min;
     const ren = pickRen(canvas, opts, () => createBrandHorizonGLRenderer(canvas), () => createBrandHorizon2DRenderer(canvas));
     const MAX_GLOW_BACKING_PIXELS = 460800;
-    const isConvGlow = opts.conv !== U ? !!opts.conv : /\bag-cs-conv-glow\b/.test(String(canvas.className || ''));
+    const initCls = String(canvas.className || ''), isConvGlow = opts.conv !== U ? !!opts.conv : /\bag-cs-conv-glow\b/.test(initCls);
+    const drawMeta = { still: false, continuous: false };
     let cssW = mx(0, Number(opts.width ?? canvas.clientWidth ?? 0)), cssH = mx(0, Number(opts.height ?? canvas.clientHeight ?? 0));
     const maxDpr = extRen ? 2 : 1.75;
     const capGlowDpr = (nw, nh, rawD) => {
@@ -2097,7 +2045,7 @@ void main() {
         still = fStatic || !!(arg1.still || arg1.staticSnapshot);
         dark = arg1.dark !== false; rawS = arg1.strength ?? arg1.prismStrength ?? 1;
         const nest = sArg && typeof sArg === 'object' ? sArg : (arg1.extra && typeof arg1.extra === 'object' ? arg1.extra : null);
-        if (nest || 'reach,prism,surge,speed,spectrum,accent,semantic,ambientIntensity,continuous,wpPalette,conv'.split(',').some((k) => arg1[k] !== U)) {
+        if (nest || _EX_KS.some((k) => arg1[k] !== U)) {
           ex = nest ? { ...arg1, ...nest } : arg1;
         }
       } else {
@@ -2125,7 +2073,7 @@ void main() {
       const ext = !!ex || hasCust, realSec = still ? 0 : mx(0, (nowMs - startMs) / 1000);
       const ramp = still || fStatic || ext ? 1 : -(M.cos(M.PI * _c01(realSec / 1.4)) - 1) * .5;
       const baseP = mx(.22, ramp);
-      const isConv = ex?.conv !== U ? !!ex.conv : (opts.conv !== U ? !!opts.conv : /\bag-cs-conv-glow\b/.test(String(canvas.className || '')));
+      const isConv = ex?.conv !== U ? !!ex.conv : (opts.conv !== U ? !!opts.conv : (canvas.className === initCls ? isConvGlow : /\bag-cs-conv-glow\b/.test(String(canvas.className || ''))));
       const dirty = fStatic || dark !== lDark || isConv !== lConv || specC !== lSpec || semC !== lSem || pk !== lPal || M.abs((semC > 0 ? 1 : 0) - semMix) > .005 || M.abs(str - lStr) >= .005 || M.abs(reach - lReach) >= .002 || M.abs(prism - lPrism) >= .002 || M.abs(surge - lSurge) >= .001 || M.abs(speed - lSpeed) >= .005;
       const gap = ren.mode === 'webgl2' || extRen ? 0 : ext ? 14 : baseP < 1 ? 33 : 42;
       if (!extRen && !stale && !dirty && (still || (gap > 0 && M.abs(nowMs - lastDraw) < gap))) { if (fStatic) slp = true; return false; }
@@ -2146,7 +2094,8 @@ void main() {
       const pres = baseP * (str <= 0 ? 0 : str >= .999 ? 1 : M.pow(str, .78));
       const pWp = _wp, pCv = _convMode;
       _wp = wp; _convMode = isConv;
-      try { ren.draw(canvas.width || 0, canvas.height || 0, dpr, 12 + flowSec, dark, inten, pres, reach, prism, surge, speed, specC, effSem, { still: !!still, continuous: !!ex?.continuous }); }
+      drawMeta.still = !!still; drawMeta.continuous = !!ex?.continuous;
+      try { ren.draw(canvas.width || 0, canvas.height || 0, dpr, 12 + flowSec, dark, inten, pres, reach, prism, surge, speed, specC, effSem, drawMeta); }
       finally { _wp = pWp; _convMode = pCv; }
       clrZ = stale = false;
       lastDraw = nowMs; lDark = dark; lConv = isConv; lStr = str; lReach = reach; lPrism = prism; lSurge = surge; lSpeed = speed; lSpec = specC; lSem = semC; lPal = pk;

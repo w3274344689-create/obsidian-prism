@@ -28,11 +28,16 @@ const {
   foldStaticCssConstTokens,
 } = require('./part-preprocess.cjs');
 
-// Ch1 高频 DOM 热模块禁用成员属性（.prop / ?.prop）池化，恢复 V8 原生 Monomorphic IC
+// Ch1 高频 DOM/GPU/Canvas 帧循环热模块禁用成员属性（.prop / ?.prop）池化，恢复 V8 原生 Monomorphic IC
 const CH1_NO_MEMBER_PROP_POOL_PARTS = new Set([
   'src/runtime/dom-bus.js',
   'stream-choreography.js',
   'ui-runtime.js',
+  'prism-rim-canvas.js',
+  'conv-aura.js',
+  'smooth-caret.js',
+  'home-ripple-host.js',
+  'ripple-core.js',
 ]);
 
 function createCh1Compiler({

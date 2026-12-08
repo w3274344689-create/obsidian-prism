@@ -8,6 +8,8 @@
 
   const CONV_AURA_HEIGHT_RATIO = 0.32, START_MS = 1150, COMP_MS = 1400, IDLE_MS = 1200, DEC_MS = 1600, DEC_CLR_MS = 400;
   const ERR_MS = 900, LONG_TH_MS = 15000, LONG_C_MS = 1200, FOC_MS = 600, LIFT_MS = 720;
+  const PHASE_DUR = { start: START_MS, complete: COMP_MS, 'awaiting-decision': DEC_MS, 'error-halted': ERR_MS, 'long-task-complete': LONG_C_MS, idle: IDLE_MS };
+  const hitT = (r, now) => !!(r && r.ep === cacheEpoch && r.at >= 0 && ab(now - r.at) < 200);
   const scaleConvReach = (r) => clR(r / CONV_AURA_HEIGHT_RATIO);
   const clamp01 = (v, fb = 1) => { const n = Number(v); return Number.isFinite(n) ? mx(0, mn(1, n)) : fb; };
   const CONV_PERF_GLOW_SCALE = 0.5, T = (f) => { try { return f(); } catch {} };
@@ -614,8 +616,7 @@
         const lEl = state.liftoffAt > 0 ? now - state.liftoffAt : -1, inLift = flow && lEl >= 0 && lEl < LIFT_MS;
         if (state.liftoffAt > 0 && !inLift) state.liftoffAt = 0;
         const pBefore = state.phase, sc0 = state.convView || getD(), rRec = sc0 && runCache.get(sc0), dRec = sc0 && decCache.get(sc0);
-        const hitT = (r) => !!(r && r.ep === cacheEpoch && r.at >= 0 && ab(now - r.at) < 200);
-        const cacheHitRun = !!(pBefore === 'running' && !inLift && !fImm && !externalAwaiting && !externalErrorPending && hitT(rRec) && rRec.val && hitT(dRec) && !dRec.val && cachedErrorAt >= 0 && ab(now - cachedErrorAt) < 200);
+        const cacheHitRun = !!(pBefore === 'running' && !inLift && !fImm && !externalAwaiting && !externalErrorPending && hitT(rRec, now) && rRec.val && hitT(dRec, now) && !dRec.val && cachedErrorAt >= 0 && ab(now - cachedErrorAt) < 200);
         const phase = cacheHitRun ? 'running' : advancePhase(now), pChg = phase !== pBefore;
         const dark = isDarkTheme(), spectrum = resolveSpectrum(), da = ga('data-ag-cs-dark-aura') || 'subtle';
         const pal = String(ga('data-ag-cs-palette') || '').toLowerCase(), spDef = !spectrum || spectrum === 'follow' || spectrum === 'default';
@@ -679,10 +680,9 @@
         if (isD() || !flow || stIdl) { const rs = !flow ? (isP() ? 'hidden' : 'motion-still') : 'settled'; if (!flow || (effAmb * (opt?.strength || 0)) <= 0) relB(rs); else slp(rs); return; }
         state.sleeping = false; state.sleepReason = '';
         if (host.hasAttribute(SL_A)) host.removeAttribute(SL_A);
-        const PD = { start: START_MS, complete: COMP_MS, 'awaiting-decision': DEC_MS, 'error-halted': ERR_MS, 'long-task-complete': LONG_C_MS, idle: IDLE_MS };
         let nextD = burst ? bGap : sMs;
         if (inLift) nextD = mn(nextD, mx(8, LIFT_MS - lEl + 4));
-        else if (PD[phase]) nextD = mn(nextD, mx(phase === 'idle' ? 20 : 16, PD[phase] - pEl + 4));
+        else if (PHASE_DUR[phase]) nextD = mn(nextD, mx(phase === 'idle' ? 20 : 16, PHASE_DUR[phase] - pEl + 4));
         const waitT = sAct ? (pf ? mx(effG, 16) : effG) : nextD;
         if (sAct && (!highHz || waitT <= 4)) return wake(false);
         armT(sAct ? mx(1, M.floor(mn(nextD, waitT) - 1)) : nextD);

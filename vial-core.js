@@ -385,8 +385,16 @@ outColor=clamp(vec4(sc.rgb+vC*vA*(1.-sc.a),sc.a+vA*(1.-sc.a)),0.,1.);}`;
     const readExternalState = () =>
       userGetState ? userGetState() : { isDark: manualDark, camp: 'gemini', critical: manualFill >= 0.85, fill: manualFill, maxTokens: Number(options.maxTokens) > 0 ? Number(options.maxTokens) : 512000, hoveredSlice: -1, streaming: manualStreaming };
 
-    let lastExtFill = clampFillVal(readExternalState().fill ?? manualFill), lastDom = null, lastDomAt = -1, lastRaw = null;
+    let lastExtFill = clampFillVal(readExternalState().fill ?? manualFill), lastDom = null, lastDomAt = -1, lastRaw = null, rmFn = null, rmMql = null;
     const RK = 'isDark fill critical hoveredSlice accentTone palette motion'.split(' ');
+    const DEF_RATIOS = [0.08, 0.27, 0.12];
+    const stBuf = { isDark: true, lightPreset: 'crystal', accentTone: 'cobalt', camp: 'gemini', critical: false, fill: 0.46, maxTokens: 512000, hoveredSlice: -1, streaming: false, rm: false, subtle: false, ratios: DEF_RATIOS, wp: WP_OFF };
+    const readRmMql = () => {
+      const mm = getWin()?.matchMedia;
+      if (typeof mm !== 'function') return false;
+      if (rmFn !== mm || !rmMql) { rmFn = mm; try { rmMql = mm('(prefers-reduced-motion:reduce)'); } catch { rmMql = null; } }
+      return B(rmMql?.matches);
+    };
     const resSt = (forceDom) => {
       const raw = readExternalState() || {}, extFill = clampFillVal(raw.fill ?? manualFill);
       if (ab(extFill - lastExtFill) > 1e-6) { lastExtFill = extFill; useManualFill = false; }
@@ -394,19 +402,24 @@ outColor=clamp(vec4(sc.rgb+vC*vA*(1.-sc.a),sc.a+vA*(1.-sc.a)),0.,1.);}`;
       let d = !forceDom && lastDom && now >= lastDomAt && now - lastDomAt < 12 && (!userGetState || (lastRaw && RK.every((k) => raw[k] === lastRaw[k]))) ? lastDom : null;
       if (!d) {
         const docEl = getDoc()?.documentElement || null, mMode = raw.motion || gA(docEl, CS + 'motion') || gA(canvas?.getRootNode?.()?.host, 'data-pv-motion') || '';
-        const rm = reduceMotion || mMode === 'off' || B(docEl && gA(docEl, CS + 'ignore-rm') !== '1' && getWin()?.matchMedia?.('(prefers-reduced-motion:reduce)')?.matches);
+        const rm = reduceMotion || mMode === 'off' || B(docEl && gA(docEl, CS + 'ignore-rm') !== '1' && readRmMql());
         d = lastDom = { rm: B(rm), subtle: mMode === 'subtle', tone: gA(docEl, CS + 'accent') || 'follow', pal: gA(docEl, CS + 'palette') || 'obsidian', wp: readWpState() };
         lastDomAt = now; lastRaw = raw;
       }
       const rt = raw.accentTone || d.tone, rp = raw.palette || d.pal;
-      return {
-        isDark: raw.isDark !== undefined ? B(raw.isDark) : manualDark, lightPreset: raw.lightPreset || 'crystal',
-        accentTone: rt === 'iris' || rt === 'amber' || rt === 'mono' || rt === 'cobalt' ? rt : rp === 'warm' ? 'amber' : 'cobalt',
-        camp: raw.camp === 'claude' ? 'claude' : 'gemini', critical: raw.critical !== undefined ? B(raw.critical) : effFill >= 0.85, fill: effFill,
-        maxTokens: Number(raw.maxTokens) > 0 ? Number(raw.maxTokens) : 512000, hoveredSlice: typeof raw.hoveredSlice === 'number' ? raw.hoveredSlice : -1,
-        streaming: raw.streaming !== undefined ? B(raw.streaming) : manualStreaming, rm: d.rm, subtle: d.subtle,
-        ratios: Array.isArray(raw.ratios) ? raw.ratios : [0.08, 0.27, 0.12], wp: d.wp,
-      };
+      stBuf.isDark = raw.isDark !== undefined ? B(raw.isDark) : manualDark;
+      stBuf.lightPreset = raw.lightPreset || 'crystal';
+      stBuf.accentTone = rt === 'iris' || rt === 'amber' || rt === 'mono' || rt === 'cobalt' ? rt : rp === 'warm' ? 'amber' : 'cobalt';
+      stBuf.camp = raw.camp === 'claude' ? 'claude' : 'gemini';
+      stBuf.critical = raw.critical !== undefined ? B(raw.critical) : effFill >= 0.85;
+      stBuf.fill = effFill;
+      stBuf.maxTokens = Number(raw.maxTokens) > 0 ? Number(raw.maxTokens) : 512000;
+      stBuf.hoveredSlice = typeof raw.hoveredSlice === 'number' ? raw.hoveredSlice : -1;
+      stBuf.streaming = raw.streaming !== undefined ? B(raw.streaming) : manualStreaming;
+      stBuf.rm = d.rm; stBuf.subtle = d.subtle;
+      stBuf.ratios = Array.isArray(raw.ratios) ? raw.ratios : DEF_RATIOS;
+      stBuf.wp = d.wp;
+      return stBuf;
     };
 
     let glState = null, glContextLost = false, lastScaleSig = '', lastWpGradSig = '';
@@ -454,7 +467,8 @@ outColor=clamp(vec4(sc.rgb+vC*vA*(1.-sc.a),sc.a+vA*(1.-sc.a)),0.,1.);}`;
       if (uST != null && typeof gl.uniform1i === 'function') gl.uniform1i(uST, 1);
       const u = {};
       for (const k of 'res,time,dark,fill,tilt,tiltTrig,tint,camp,accent,critical,pendant,wetL,wetR,hoverSlice,drops[0],bubbles[0],bubShape[0],ratios,wpOn,wpBase,wpG0,wpG1,wpG2'.split(',')) u[k.replace('[0]', '')] = ul('u_' + k);
-      return { gl, prog, buf, waveTex, scaleTex, u };
+      gl.clearColor?.(0, 0, 0, 0);
+      return { gl, prog, buf, waveTex, scaleTex, u, c: Object.create(null), vW: -1, vH: -1, waveFlat: false, hadDrops: true, hadBub: true, r0: NaN, r1: NaN, r2: NaN, tRef: null, wpSig: '' };
     };
 
     const swapCanvasFor2D = () => {
@@ -745,18 +759,38 @@ outColor=clamp(vec4(sc.rgb+vC*vA*(1.-sc.a),sc.a+vA*(1.-sc.a)),0.,1.);}`;
       if (glState && !glAlive) { glContextLost = true; glState = null; lastScaleSig = ''; ensure2dFallback(); }
 
       if (glAlive && glState) {
-        const { gl, prog, u, waveTex, scaleTex } = glState, T2D = gl.TEXTURE_2D || 0x0de1, RGBA = gl.RGBA || 0x1908, UB = gl.UNSIGNED_BYTE || 0x1401;
-        gl.viewport(0, 0, targetW, targetH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(prog);
-        const tintVec = wp.on ? wp.f32.base : (st.critical ? TINT_CRITICAL : st.camp === 'claude' ? TINT_ASTRAL : TINT_HORIZON);
-        dropArr.fill(0);
-        for (let i = 0; i < mn(4, phys.fallingDrops.length); i++) { const d = phys.fallingDrops[i]; dropArr[i * 4] = d.x; dropArr[i * 4 + 1] = d.y; dropArr[i * 4 + 2] = d.r; dropArr[i * 4 + 3] = 1.0; }
-        bubArr.fill(0);
-        for (let i = 0; i < mn(8, phys.bubbles.length); i++) { const b = phys.bubbles[i]; bubArr[i * 4] = b.x; bubArr[i * 4 + 1] = b.y; bubArr[i * 4 + 2] = b.r; bubArr[i * 4 + 3] = b.alpha; bubShapeArr[i * 2] = b.aspect || 1.0; bubShapeArr[i * 2 + 1] = 0; }
-        for (let j = 0; j < WAVE_NODES; j++) { const q = (cl((phys.waveH[j] + 16) * (1 / 32), 0, 1) * 65535 + 0.5) | 0, o = j << 2; waveTexBuf[o] = (q >> 8) & 255; waveTexBuf[o + 1] = q & 255; waveTexBuf[o + 2] = 0; waveTexBuf[o + 3] = 255; }
-        if (waveTex) {
-          gl.activeTexture?.(gl.TEXTURE0 || 0x84c0); gl.bindTexture?.(T2D, waveTex);
-          if (typeof gl.texSubImage2D === 'function') gl.texSubImage2D(T2D, 0, 0, 0, WAVE_NODES, 1, RGBA, UB, waveTexBuf);
-          else if (typeof gl.texImage2D === 'function') gl.texImage2D(T2D, 0, RGBA, WAVE_NODES, 1, 0, RGBA, UB, waveTexBuf);
+        const { gl, u, waveTex, scaleTex, c } = glState, T2D = gl.TEXTURE_2D || 0x0de1, RGBA = gl.RGBA || 0x1908, UB = gl.UNSIGNED_BYTE || 0x1401;
+        if (glState.vW !== targetW || glState.vH !== targetH) {
+          gl.viewport(0, 0, targetW, targetH);
+          gl.uniform2f(u.res, targetW, targetH);
+          glState.vW = targetW; glState.vH = targetH;
+        }
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        const dropN = mn(4, phys.fallingDrops.length);
+        if (dropN > 0 || glState.hadDrops) {
+          dropArr.fill(0);
+          for (let i = 0; i < dropN; i++) { const d = phys.fallingDrops[i]; dropArr[i * 4] = d.x; dropArr[i * 4 + 1] = d.y; dropArr[i * 4 + 2] = d.r; dropArr[i * 4 + 3] = 1.0; }
+          gl.uniform4fv(u.drops, dropArr);
+          glState.hadDrops = dropN > 0;
+        }
+        const bubN = mn(8, phys.bubbles.length);
+        if (bubN > 0 || glState.hadBub) {
+          bubArr.fill(0);
+          for (let i = 0; i < bubN; i++) { const b = phys.bubbles[i]; bubArr[i * 4] = b.x; bubArr[i * 4 + 1] = b.y; bubArr[i * 4 + 2] = b.r; bubArr[i * 4 + 3] = b.alpha; bubShapeArr[i * 2] = b.aspect || 1.0; bubShapeArr[i * 2 + 1] = 0; }
+          gl.uniform4fv(u.bubbles, bubArr);
+          gl.uniform2fv(u.bubShape, bubShapeArr);
+          glState.hadBub = bubN > 0;
+        }
+        let isFlat = true;
+        for (let j = 0; j < WAVE_NODES; j++) if (ab(phys.waveH[j]) > 1e-5) { isFlat = false; break; }
+        if (!isFlat || !glState.waveFlat) {
+          for (let j = 0; j < WAVE_NODES; j++) { const q = isFlat ? 32768 : ((cl((phys.waveH[j] + 16) * (1 / 32), 0, 1) * 65535 + 0.5) | 0), o = j << 2; waveTexBuf[o] = (q >> 8) & 255; waveTexBuf[o + 1] = q & 255; waveTexBuf[o + 2] = 0; waveTexBuf[o + 3] = 255; }
+          if (waveTex) {
+            gl.activeTexture?.(gl.TEXTURE0 || 0x84c0); gl.bindTexture?.(T2D, waveTex);
+            if (typeof gl.texSubImage2D === 'function') gl.texSubImage2D(T2D, 0, 0, 0, WAVE_NODES, 1, RGBA, UB, waveTexBuf);
+            else if (typeof gl.texImage2D === 'function') gl.texImage2D(T2D, 0, RGBA, WAVE_NODES, 1, 0, RGBA, UB, waveTexBuf);
+          }
+          glState.waveFlat = isFlat;
         }
         const sSig = `${st.isDark ? 1 : 0}|${st.accentTone}|${st.critical ? 1 : 0}|${st.maxTokens}|${snap.fill >= 0.238 ? 1 : 0}${snap.fill >= 0.488 ? 1 : 0}${snap.fill >= 0.738 ? 1 : 0}|${targetW}x${targetH}|${wp.sig}`;
         if (sSig !== lastScaleSig && scaleTex && scaleCanvas && scaleCtx) {
@@ -768,12 +802,24 @@ outColor=clamp(vec4(sc.rgb+vC*vA*(1.-sc.a),sc.a+vA*(1.-sc.a)),0.,1.);}`;
           gl.pixelStorei?.(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL || 0x9241, false);
           lastScaleSig = sSig;
         }
-        gl.uniform2f(u.res, targetW, targetH);
-        if (u.tiltTrig != null) gl.uniform3f(u.tiltTrig, M.cos(snap.tiltAngle), M.sin(snap.tiltAngle), M.tan(snap.tiltAngle));
-        gl.uniform3f(u.ratios, Number(st.ratios[0]) || 0, Number(st.ratios[1]) || 0, Number(st.ratios[2]) || 0);
-        gl.uniform3fv(u.tint, tintVec); gl.uniform4fv(u.drops, dropArr); gl.uniform4fv(u.bubbles, bubArr); gl.uniform2fv(u.bubShape, bubShapeArr);
-        for (const [k, v] of [['time', eT], ['dark', st.isDark ? 1 : 0], ['fill', snap.fill], ['tilt', snap.tiltAngle], ['camp', st.camp === 'claude' ? 1 : 0], ['accent', st.accentTone === 'mono' ? 3 : st.accentTone === 'amber' ? 2 : st.accentTone === 'iris' ? 1 : 0], ['critical', st.critical ? 1 : 0], ['pendant', snap.streaming ? snap.pendantSize : 0], ['wetL', snap.wetLeft], ['wetR', snap.wetRight], ['hoverSlice', st.hoveredSlice], ['wpOn', wp.on ? 1 : 0]]) if (u[k] != null) gl.uniform1f(u[k], v);
-        for (const [k, p] of [['wpBase', 'base'], ['wpG0', 'g0'], ['wpG1', 'g1'], ['wpG2', 'g2']]) if (u[k] != null) gl.uniform3fv(u[k], wp.on ? wp.f32[p] : WP_ZERO3);
+        const s1 = (k, v) => { if (u[k] != null && c[k] !== v) { c[k] = v; gl.uniform1f(u[k], v); } };
+        if (u.tiltTrig != null && c.tilt !== snap.tiltAngle) gl.uniform3f(u.tiltTrig, M.cos(snap.tiltAngle), M.sin(snap.tiltAngle), M.tan(snap.tiltAngle));
+        const r0 = Number(st.ratios[0]) || 0, r1 = Number(st.ratios[1]) || 0, r2 = Number(st.ratios[2]) || 0;
+        if (glState.r0 !== r0 || glState.r1 !== r1 || glState.r2 !== r2) { glState.r0 = r0; glState.r1 = r1; glState.r2 = r2; gl.uniform3f(u.ratios, r0, r1, r2); }
+        const wSig = wp.on ? wp.sig : 'off', wpChg = glState.wpSig !== wSig;
+        const tintVec = wp.on ? wp.f32.base : (st.critical ? TINT_CRITICAL : st.camp === 'claude' ? TINT_ASTRAL : TINT_HORIZON);
+        if (glState.tRef !== tintVec || (wp.on && wpChg)) { glState.tRef = tintVec; gl.uniform3fv(u.tint, tintVec); }
+        s1('time', eT); s1('dark', st.isDark ? 1 : 0); s1('fill', snap.fill); s1('tilt', snap.tiltAngle);
+        s1('camp', st.camp === 'claude' ? 1 : 0); s1('accent', st.accentTone === 'mono' ? 3 : st.accentTone === 'amber' ? 2 : st.accentTone === 'iris' ? 1 : 0);
+        s1('critical', st.critical ? 1 : 0); s1('pendant', snap.streaming ? snap.pendantSize : 0);
+        s1('wetL', snap.wetLeft); s1('wetR', snap.wetRight); s1('hoverSlice', st.hoveredSlice); s1('wpOn', wp.on ? 1 : 0);
+        if (wpChg) {
+          glState.wpSig = wSig;
+          if (u.wpBase != null) gl.uniform3fv(u.wpBase, wp.on ? wp.f32.base : WP_ZERO3);
+          if (u.wpG0 != null) gl.uniform3fv(u.wpG0, wp.on ? wp.f32.g0 : WP_ZERO3);
+          if (u.wpG1 != null) gl.uniform3fv(u.wpG1, wp.on ? wp.f32.g1 : WP_ZERO3);
+          if (u.wpG2 != null) gl.uniform3fv(u.wpG2, wp.on ? wp.f32.g2 : WP_ZERO3);
+        }
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       } else if (ctx2d) {
         lastScaleSig = ''; ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0); ctx2d.clearRect(0, 0, cssW, cssH);

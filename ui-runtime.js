@@ -259,9 +259,10 @@ const getMotLvl = () => (isBatterySavingActive() ? 'off' : getBaseMotLvl());
 const curPm = () => normPerfMode(cfg.performanceMode);
 const effPm = () => (isBatterySavingActive() ? 'performance' : curPm());
 const syncEffBlurCss = (h) => h && tA(h, 'data-ag-cs-blur-p', effPm() === 'performance' && (ha(h, BLUR_ATTR) || ha(h, 'data-ag-pp-open')));
+const FPS_GAP = { native: 0, 60: 15.2, 120: 7.5 };
 const getTargetFps = () => cfg.targetFps || (curPm() === 'performance' ? '180' : 'native');
 const getMinFrameGapMs = () => {
-const userGap = ({ native: 0, 60: 15.2, 120: 7.5 })[getTargetFps()] ?? 4.8;
+const userGap = FPS_GAP[getTargetFps()] ?? 4.8;
 const capGap = Number((gMod('__agPrismPerfCaps'))?.()?.minFrameGapMs || 0);
 return capGap > userGap ? capGap : userGap;
 };
@@ -281,7 +282,7 @@ let _rmFn = null;
 let _rmMql = null;
 const motionReduced=()=>{if(getMotLvl()==='off'||isBatterySavingActive())return true;if(isFn(wp('ReducedMotion')))return!!wp('ReducedMotion')(D,W);if(cfg.ignoreReducedMotion||ga(de(),'data-ag-cs-ignore-rm')==='1')return false;if(typeof matchMedia!=='function')return false;if(_rmFn!==matchMedia||!_rmMql){_rmFn=matchMedia;_rmMql=matchMedia('(prefers-reduced-motion: reduce)');}return!!_rmMql?.matches;};
 
-const isMotionStandardOrUltra = () => !motionReduced() && incS(['standard', 'ultra'], getMotLvl());
+const isMotionStandardOrUltra = () => { const m = getMotLvl(); return !motionReduced() && (m === 'standard' || m === 'ultra'); };
 const isMotionUltra = () => !motionReduced() && getMotLvl() === 'ultra';
 
 const canMountRealCanvas = (node) => {
@@ -330,27 +331,26 @@ const setAttrIfChanged = (el, name, val) => { if (el && ga(el, name) !== val) sa
 const tA = (e, k, on, v = '1') => { if (e) { if (on) setAttrIfChanged(e, k, v); else if (ha(e, k)) ra(e, k); } };
 const isWpOn = () => { const h = de(), l = ga(h, 'data-ag-wp-live'); return ga(h, 'data-ag-prism-wallpaper') === 'on' || l === '1' || l === 'dark'; };
 const thOv = () => cfg.themeOverride || 'auto';
-const isDarkTheme = () => {
-if (isWpOn()) return true;
-const ov = thOv(); if (ov !== 'auto') return ov === 'dark';
-const es = [D.body, de()], hasC = (s) => es.some((e) => spB(s).some((c) => clHas(e, c)));
-if (hasC('theme-light|light-theme|light')) return false;
-if (hasC('theme-dark|dark-theme|dark')) return true;
-const ss = es.map((e) => csOf(e));
-let cs = '';
-for (let i = 0; i < 2; i++) cs += ' ' + lcw(es[i]?.style?.colorScheme || gp(es[i], 'color-scheme') || ss[i]?.getPropertyValue?.('color-scheme'));
-if (incS(cs, 'light') !== incS(cs, 'dark')) return incS(cs, 'dark');
-const mm = (t) => safe(() => W.matchMedia?.(`(prefers-color-scheme: ${t})`))?.matches, md = mm('dark');
-if (mm('light') === true && md !== true) return false;
-for (const st of ss) {
-const m = String(st?.backgroundColor || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-if (m && (m[4] === undefined || +m[4] > 0.05)) return 0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3] < 140;
-}
-return md ?? true;
+const L_CLS=spB('theme-light|light-theme|light'),D_CLS=spB('theme-dark|dark-theme|dark'),BG_RE=/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/;
+let _dkAt=-1,_dkV=true,_dkK='',_dkG=0,_dkM=0,_dkQ,_ltQ;
+const invDk=()=>{_dkAt=-1;};
+const hasCls=(b,h,a)=>{for(let i=0;i<a.length;i++)if(clHas(b,a[i])||clHas(h,a[i]))return true;return false;};
+const isDarkTheme=()=>{
+if(isWpOn())return true;
+const ov=thOv();if(ov!=='auto')return ov==='dark';
+const b=D.body,h=de();
+if(hasCls(b,h,L_CLS))return false;
+if(hasCls(b,h,D_CLS))return true;
+const mm=W.matchMedia,gcs=W.getComputedStyle;
+if(_dkM!==mm){_dkM=mm;_dkQ=safe(()=>mm?.('(prefers-color-scheme: dark)'));_ltQ=safe(()=>mm?.('(prefers-color-scheme: light)'));}
+const md=_dkQ?.matches,ml=_ltQ?.matches,bC=b?.style?.colorScheme||gp(b,'color-scheme'),hC=h?.style?.colorScheme||gp(h,'color-scheme');
+const fk=`${bC}|${hC}|${b?.style?.backgroundColor||''}|${h?.style?.backgroundColor||''}|${+!!md}${+!!ml}`,now=pNow();
+if(_dkAt>=0&&_dkG===gcs&&_dkK===fk&&now>=_dkAt&&now-_dkAt<120)return _dkV;
+const s0=csOf(b),s1=csOf(h),cs=lcw(bC||s0?.getPropertyValue?.('color-scheme'))+' '+lcw(hC||s1?.getPropertyValue?.('color-scheme'));
+let r=incS(cs,'light')!==incS(cs,'dark')?incS(cs,'dark'):ml===true&&md!==true?false:null;
+if(r===null){for(const st of[s0,s1]){const m=String(st?.backgroundColor||'').match(BG_RE);if(m&&(m[4]===undefined||+m[4]>0.05)){r=0.299*m[1]+0.587*m[2]+0.114*m[3]<140;break;}}if(r===null)r=md??true;}
+_dkAt=now;_dkG=gcs;_dkK=fk;return(_dkV=r);
 };
-
-
-
 let cachedSvc = null, cachedStore = null, storeUnsub = null, storeDebounce = null;
 
 const findFiber = (el) => {
@@ -1456,98 +1456,94 @@ syncTimer = null; syncQueued = false;
 
 const OWN_PLUGIN_SELECTOR = pfx('.ag-cs-', 'home-panel-seat,ripple-host,conv-aura-host,crab,prism-rim-cv,snow-shed-cv,model-glyph,smooth-caret,pill-glide,stream-chunk,thought-chunk') + ',' + S_OEB + ',.ag-anim-icon,.ag-prism-omni-menu,.ag-prism-omni-pane,[data-ag-prism-omni-owned="1"],[data-ag-prism-sidebar-owned="1"],.ces-ag-section, .ces-set, #ag-codex-effort-slider-styles,#ag-pulse-status-bar,[data-ag-prism-pulse-bar],[data-ag-prism-fallback="1"],#context-card,#' + SETTINGS_SEC_ID + ',' + pfx('#ag-prism-', 'css,omni-css,sidebar-studio-css,periodic-picker-root,periodic-picker-css') + ',.ag-pp-hold-ring,.ag-pp-mini-keycap,#ag-claude-style-css,' + EXT_ZH_UI_SEL;
 
-  const isOwnPluginNode = (t, selfOnly) => {
-    const el = t ? (t.closest ? t : t[K_PE]) : null;
-    if (!el?.closest) return false;
-    if (cl(el, '[data-ag-owned],[data-prism-ignore]')) return true;
-    return selfOnly && el === t && el.matches ? el.matches(OWN_PLUGIN_SELECTOR) : !!cl(el, OWN_PLUGIN_SELECTOR);
-  };
-  const isOwnPluginMutation = (m) => isMutAll(m, isOwnPluginNode);
-
-  const FAST_PRUNE_LEAF_TAGS = new Set(spB('SPAN|P|CODE|STRONG|EM|B|I|LI|TD|TH|TR|BR|HR|H1|H2|H3|H4|H5|H6'));
-
-  const syncBgCmdWrapParent = (p) => {
-    if (isDis(p) || tagU(p) !== 'DIV') return;
-    let hasBg = false;
-    const ch = chOf(p);
-    if (ch) for (let i = 0; i < ch.length; i++) if (tidOf(ch[i]) === T_BGC) { hasBg = true; break; }
-    tA(p, 'data-ag-cs-bg-cmd-wrap', hasBg);
-  };
-
-  const stampBgCmdWrap = (scopeOrList) => {
-    const arr = isA(scopeOrList);
-    for (const el of arr ? scopeOrList : [scopeOrList || D]) {
-      if (isDis(el)) continue;
-      if (tidOf(el) === T_BGC) { syncBgCmdWrapParent(el[K_PE]); continue; }
-      if (ha(el, 'data-ag-cs-bg-cmd-wrap')) syncBgCmdWrapParent(el);
-      if (!isFn(el.querySelectorAll)) continue;
-      if (!arr) for (const w of qa(el, '[data-ag-cs-bg-cmd-wrap="1"]')) syncBgCmdWrapParent(w);
-      for (const c of qa(el, S_BGC)) syncBgCmdWrapParent(c[K_PE]);
-    }
-  };
-
-  const A_BL = 'data-ag-cs-bleed', BLEED_TRIGS = new Set([T_TH, 'tool-group-collapsible', T_WF]), bleedEls = new Set(), pendBlVps = new Map();
-  let blRaf = 0;
-  const maxST = (v) => mx(0, (v.scrollHeight || 0) - (v.clientHeight || 0));
-  const flushBlScr = (bus) => {
-    const ws = [];
-    if (!destroyed) for (const [vp, pt] of pendBlVps) if (pt !== null && !isDis(vp)) {
-      const nm = maxST(vp), cur = vp.scrollTop || 0;
-      if (Math.abs(cur - pt) <= 1 && cur < nm - 1) ws.push([vp, nm]);
-    }
-    pendBlVps.clear();
-    if (!ws.length) return;
-    const ap = () => { if (!destroyed) for (const [vp, nt] of ws) vp.scrollTop = nt; };
-    isFn(bus?.mutate) ? bus.mutate('bleed-scroll-w', ap) : ap();
-  };
-  const A_NTH = 'data-ag-no-thead';
-  const stampNoTheadTables = (roots) => {
-    let chg = false;
-    const mark = (tb) => {
-      if (!tb || isDis(tb)) return;
-      let hasTh = false;
-      for (let c = fe(tb); c; c = c.nextElementSibling) if (tagU(c) === 'THEAD') { hasTh = true; break; }
-      if (ha(tb, A_NTH) !== !hasTh) { tA(tb, A_NTH, !hasTh); chg = true; }
-    };
-    if (!roots) { qaE(D, 'table.md-table-el', mark); return chg; }
-    for (const r of roots) {
-      if (!r || isDis(r)) continue;
-      if (tagU(r) === 'TABLE' && clHas(r, 'md-table-el')) mark(r);
-      else if (r.querySelectorAll) qaE(r, 'table.md-table-el', mark);
-    }
-    return chg;
-  };
-  const syncBleedTables = (roots = null) => {
-    const isInc = isA(roots);
-    let pruneOld = false;
-    if (isInc) {
-      for (const e of bleedEls) if (isDis(e)) { bleedEls.delete(e); pruneOld = true; }
-      if (!roots.length && !pruneOld) return;
-    }
-    let hosts;
-    if (isInc && !pruneOld) {
-      const hs = new Set();
-      for (const r of roots) {
-        if (!r || isDis(r)) continue;
-        if (clHas(r, 'md-table-host')) hs.add(r);
-        else { const ph = cl(r, '.md-table-host'); if (ph) hs.add(ph); }
-        if (r.querySelectorAll) qaE(r, '.md-table-host', (h) => hs.add(h));
-      }
-      hosts = AF(hs);
-    } else hosts = D.getElementsByClassName ? D.getElementsByClassName('md-table-host') : qaD('.md-table-host');
-    if (!hosts.length && (!bleedEls.size || (isInc && !pruneOld))) { stampNoTheadTables(isInc ? roots : null); return; }
-    const isFull = !isInc || pruneOld, targets = new Set(), bleedVps = new Map();
-    for (const h of hosts) {
-      if (isDis(h)) continue;
-      const vp = cl(h, S_VP);
-      for (let c = h[K_PE]; c && c !== D.body; c = c[K_PE]) {
-        if (tagU(c) === 'DIV') {
-          const p = c[K_PE]; let pv = c.previousElementSibling;
-          if (pv === undefined) { pv = null; const ch = chOf(p); if (ch) for (let i = 1; i < ch.length; i++) if (ch[i] === c) { pv = ch[i - 1]; break; } }
-          if ((vp && clHas(c, 'flex') && clHas(c, 'items-start') && (p === vp || clHas(p, 'flex-col'))) || BLEED_TRIGS.has(tidOf(pv)) || (clHas(c, 'flex') && clHas(c, 'flex-row') && clHas(p, 'flex-col'))) {
-            targets.add(c);
-            if (vp && !bleedEls.has(c) && !bleedVps.has(vp) && !pendBlVps.has(vp)) {
-              const px = maxST(vp), pt = vp.scrollTop || 0;
+const isOwnPluginNode = (t, selfOnly) => {
+const el = t ? (t.closest ? t : t[K_PE]) : null;
+if (!el?.closest) return false;
+if (cl(el, '[data-ag-owned],[data-prism-ignore]')) return true;
+return selfOnly && el === t && el.matches ? el.matches(OWN_PLUGIN_SELECTOR) : !!cl(el, OWN_PLUGIN_SELECTOR);
+};
+const isOwnPluginMutation = (m) => isMutAll(m, isOwnPluginNode);
+const FAST_PRUNE_LEAF_TAGS = new Set(spB('SPAN|P|CODE|STRONG|EM|B|I|LI|TD|TH|TR|BR|HR|H1|H2|H3|H4|H5|H6'));
+const syncBgCmdWrapParent = (p) => {
+if (isDis(p) || tagU(p) !== 'DIV') return;
+let hasBg = false;
+const ch = chOf(p);
+if (ch) for (let i = 0; i < ch.length; i++) if (tidOf(ch[i]) === T_BGC) { hasBg = true; break; }
+tA(p, 'data-ag-cs-bg-cmd-wrap', hasBg);
+};
+const stampBgCmdWrap = (scopeOrList) => {
+const arr = isA(scopeOrList);
+for (const el of arr ? scopeOrList : [scopeOrList || D]) {
+if (isDis(el)) continue;
+if (tidOf(el) === T_BGC) { syncBgCmdWrapParent(el[K_PE]); continue; }
+if (ha(el, 'data-ag-cs-bg-cmd-wrap')) syncBgCmdWrapParent(el);
+if (!isFn(el.querySelectorAll)) continue;
+if (!arr) for (const w of qa(el, '[data-ag-cs-bg-cmd-wrap="1"]')) syncBgCmdWrapParent(w);
+for (const c of qa(el, S_BGC)) syncBgCmdWrapParent(c[K_PE]);
+}
+};
+const A_BL = 'data-ag-cs-bleed', BLEED_TRIGS = new Set([T_TH, 'tool-group-collapsible', T_WF]), bleedEls = new Set(), pendBlVps = new Map();
+let blRaf = 0;
+const maxST = (v) => mx(0, (v.scrollHeight || 0) - (v.clientHeight || 0));
+const flushBlScr = (bus) => {
+const ws = [];
+if (!destroyed) for (const [vp, pt] of pendBlVps) if (pt !== null && !isDis(vp)) {
+const nm = maxST(vp), cur = vp.scrollTop || 0;
+if (Math.abs(cur - pt) <= 1 && cur < nm - 1) ws.push([vp, nm]);
+}
+pendBlVps.clear();
+if (!ws.length) return;
+const ap = () => { if (!destroyed) for (const [vp, nt] of ws) vp.scrollTop = nt; };
+isFn(bus?.mutate) ? bus.mutate('bleed-scroll-w', ap) : ap();
+};
+const A_NTH = 'data-ag-no-thead';
+const stampNoTheadTables = (roots) => {
+let chg = false;
+const mark = (tb) => {
+if (!tb || isDis(tb)) return;
+let hasTh = false;
+for (let c = fe(tb); c; c = c.nextElementSibling) if (tagU(c) === 'THEAD') { hasTh = true; break; }
+if (ha(tb, A_NTH) !== !hasTh) { tA(tb, A_NTH, !hasTh); chg = true; }
+};
+if (!roots) { qaE(D, 'table.md-table-el', mark); return chg; }
+for (const r of roots) {
+if (!r || isDis(r)) continue;
+if (tagU(r) === 'TABLE' && clHas(r, 'md-table-el')) mark(r);
+else if (r.querySelectorAll) qaE(r, 'table.md-table-el', mark);
+}
+return chg;
+};
+const syncBleedTables = (roots = null) => {
+const isInc = isA(roots);
+let pruneOld = false;
+if (isInc) {
+for (const e of bleedEls) if (isDis(e)) { bleedEls.delete(e); pruneOld = true; }
+if (!roots.length && !pruneOld) return;
+}
+let hosts;
+if (isInc && !pruneOld) {
+const hs = new Set();
+for (const r of roots) {
+if (!r || isDis(r)) continue;
+if (clHas(r, 'md-table-host')) hs.add(r);
+else { const ph = cl(r, '.md-table-host'); if (ph) hs.add(ph); }
+if (r.querySelectorAll) qaE(r, '.md-table-host', (h) => hs.add(h));
+}
+hosts = AF(hs);
+} else hosts = D.getElementsByClassName ? D.getElementsByClassName('md-table-host') : qaD('.md-table-host');
+if (!hosts.length && (!bleedEls.size || (isInc && !pruneOld))) { stampNoTheadTables(isInc ? roots : null); return; }
+const isFull = !isInc || pruneOld, targets = new Set(), bleedVps = new Map();
+for (const h of hosts) {
+if (isDis(h)) continue;
+const vp = cl(h, S_VP);
+for (let c = h[K_PE]; c && c !== D.body; c = c[K_PE]) {
+if (tagU(c) === 'DIV') {
+const p = c[K_PE]; let pv = c.previousElementSibling;
+if (pv === undefined) { pv = null; const ch = chOf(p); if (ch) for (let i = 1; i < ch.length; i++) if (ch[i] === c) { pv = ch[i - 1]; break; } }
+if ((vp && clHas(c, 'flex') && clHas(c, 'items-start') && (p === vp || clHas(p, 'flex-col'))) || BLEED_TRIGS.has(tidOf(pv)) || (clHas(c, 'flex') && clHas(c, 'flex-row') && clHas(p, 'flex-col'))) {
+targets.add(c);
+if (vp && !bleedEls.has(c) && !bleedVps.has(vp) && !pendBlVps.has(vp)) {
+const px = maxST(vp), pt = vp.scrollTop || 0;
               bleedVps.set(vp, scCtl.isConvEntryPinActive?.(vp) || px - pt <= 1 ? pt : null);
             }
           }
@@ -2261,66 +2257,66 @@ return cv;
     const basis = off >= 0 ? off : mx(0, Number(fallbackCount) || 0);
     return M.max(0.06, M.min(0.94, 0.08 + ((basis % 44) / 44) * 0.8));
   };
-  const queueMascotUserType = (ev, tgt) => {
-    const ed = cl(tgt, S_CE) || tgt, fc = ed?.firstChild;
-    if (ed) {
-      const prevCnt = snowEdHas.get(ed) || 0;
-      const isEmptyEd = !fc || (!fc.nextSibling && !String(fc.data ?? fc.nodeValue ?? '').trim());
-      const inpType = String(ev?.inputType || '');
-      const isComposingStep = ev?.type === 'compositionupdate' || (ev?.type === 'input' && (ev?.isComposing === true || inpType === 'insertCompositionText'));
-      const isImeCommit = ev?.type === 'compositionend' && isS(ev?.data) && !!ev.data.trim();
-      const hasCharData = !isComposingStep && isS(ev?.data) && ev.data.length > 0;
-      const isEditDelta = !isComposingStep && (isImeCommit || hasCharData || /^(?:delete|insert|history)/i.test(inpType));
-      if (prevCnt >= 2 && isEmptyEd && !isComposingStep) {
-        snowEdHas.set(ed, 0);
-        !motionReduced() && safe(() => wp('SnowEnhancer')?.triggerShed?.(ed, { mode: 'burst' }));
-      } else if (isEditDelta) {
-        const nowT = pNow();
-        const isDupAfterIme = ev?.type === 'input' && nowT - lastSnowImeCommitAt < 40;
-        if (isImeCommit) lastSnowImeCommitAt = nowT;
-        const nextCnt = hasCharData ? prevCnt + ev.data.length : /^delete/i.test(inpType) ? mx(0, prevCnt - 1) : prevCnt + 1;
-        snowEdHas.set(ed, nextCnt);
-        if (!isDupAfterIme && !motionReduced()) {
-          const caretRatio = estimateSnowCaretRatio(ed, nextCnt);
-          safe(() => {
-            const sn = wp('SnowEnhancer');
-            if (isFn(sn?.triggerTypingShed)) sn.triggerTypingShed(ed, { caretRatio });
-            else sn?.triggerShed?.(ed, { mode: 'type', caretRatio });
-          });
-        }
-      }
-    }
-    if (!msRig?.onUserType) return;
-    const t = readTypeTail(ev, ed), now = pNow();
-    if (!t) return;
-    const fire = (v) => { lastMascotTypeAt = pNow(); safe(() => msRig?.onUserType?.(v)); };
-    if (/[?!\uFF1F\uFF01]/.test(t) || now - lastMascotTypeAt >= 60) { mascotTypeTm = cT(mascotTypeTm); pendMascotTail = ''; fire(t); }
-    else { pendMascotTail = t; if (!mascotTypeTm) mascotTypeTm = ST(() => { mascotTypeTm = 0; const p = pendMascotTail; pendMascotTail = ''; if (p && !destroyed) fire(p); }, mx(16, 60 - (now - lastMascotTypeAt))); }
-  };
-  const onDocCaretEvent = (ev) => safe(() => {
-    const type = ev?.type || '', ae = D.activeElement, tg = ev?.target;
-    if (type === 'focusin') trackActivePaneFromTarget(tg, true);
-    if ((type === 'keydown' || type === 'keyup') && ev?.key && MODIFIER_ONLY_KEYS.has(ev.key)) return;
-    if (type === 'mouseup' && !cl(tg, S_IB) && !cl(ae, S_IB)) return;
-    if (incS('scroll|selectionchange|keydown|keyup', type)) {
-      if (!cl(ae, S_IB)) return;
-      if (type === 'scroll' && tg && tg !== ae && !hasIn(ae, tg) && (tg === D || tg === de() || tg === D.body || tidOf(tg) === 'autoscroll-viewport' || !hasIn(tg, ae))) return;
-    }
-    const isInp = type === 'input' || type === 'compositionupdate', isTyping = isInp || type === 'keyup' || type === 'compositionend', isEnt = type === 'keyup' && ev?.key === 'Enter';
-    const curEd = isInp || type === 'compositionend' ? cl(tg, S_CE) || tg || ae : ae, curNode = D.getSelection?.()?.focusNode || null;
-    if (isEnt) invCaretLay();
-    if (!(!isEnt && caretTypingFrame && curEd && curEd === caretTypingEd && (isInp || type === 'keyup' || (type === 'selectionchange' && curNode === caretTypingNode)))) {
-      qCaret(isTyping, false, type === 'focusin', type === 'scroll');
-      if (isInp) { caretTypingFrame = 1; caretTypingEd = curEd || null; caretTypingNode = curNode; if (!caretFrameRaf) caretFrameRaf = rAF(() => { caretFrameRaf = caretTypingFrame = 0; caretTypingEd = caretTypingNode = null; }); }
-    }
-    if ((type === 'input' || type === 'compositionend') && cl(tg, S_IB)) queueMascotUserType(ev, tg);
-  });
-  const onDocTransitionEnd = (ev) => safe(() => {
-    const pn = ev?.propertyName || '';
-    if (pn && /color|opacity|shadow|fill|stroke|filter|outline/i.test(pn)) return;
-    if (ev?.target?.id === 'ag-prism-periodic-picker-root' && pn === 'height') markRim();
-    if (isCaretOn() && cl(ev?.target, S_IB)) { invCaretLay(); qCaret(false, false, false); }
-  });
+const queueMascotUserType = (ev, tgt) => {
+const ed = cl(tgt, S_CE) || tgt, fc = ed?.firstChild;
+if (ed) {
+const prevCnt = snowEdHas.get(ed) || 0;
+const isEmptyEd = !fc || (!fc.nextSibling && !String(fc.data ?? fc.nodeValue ?? '').trim());
+const inpType = String(ev?.inputType || '');
+const isComposingStep = ev?.type === 'compositionupdate' || (ev?.type === 'input' && (ev?.isComposing === true || inpType === 'insertCompositionText'));
+const isImeCommit = ev?.type === 'compositionend' && isS(ev?.data) && !!ev.data.trim();
+const hasCharData = !isComposingStep && isS(ev?.data) && ev.data.length > 0;
+const isEditDelta = !isComposingStep && (isImeCommit || hasCharData || /^(?:delete|insert|history)/i.test(inpType));
+if (prevCnt >= 2 && isEmptyEd && !isComposingStep) {
+snowEdHas.set(ed, 0);
+!motionReduced() && safe(() => wp('SnowEnhancer')?.triggerShed?.(ed, { mode: 'burst' }));
+} else if (isEditDelta) {
+const nowT = pNow();
+const isDupAfterIme = ev?.type === 'input' && nowT - lastSnowImeCommitAt < 40;
+if (isImeCommit) lastSnowImeCommitAt = nowT;
+const nextCnt = hasCharData ? prevCnt + ev.data.length : /^delete/i.test(inpType) ? mx(0, prevCnt - 1) : prevCnt + 1;
+snowEdHas.set(ed, nextCnt);
+if (!isDupAfterIme && !motionReduced()) {
+const caretRatio = estimateSnowCaretRatio(ed, nextCnt);
+safe(() => {
+const sn = wp('SnowEnhancer');
+if (isFn(sn?.triggerTypingShed)) sn.triggerTypingShed(ed, { caretRatio });
+else sn?.triggerShed?.(ed, { mode: 'type', caretRatio });
+});
+}
+}
+}
+if (!msRig?.onUserType) return;
+const t = readTypeTail(ev, ed), now = pNow();
+if (!t) return;
+const fire = (v) => { lastMascotTypeAt = pNow(); safe(() => msRig?.onUserType?.(v)); };
+if (/[?!\uFF1F\uFF01]/.test(t) || now - lastMascotTypeAt >= 60) { mascotTypeTm = cT(mascotTypeTm); pendMascotTail = ''; fire(t); }
+else { pendMascotTail = t; if (!mascotTypeTm) mascotTypeTm = ST(() => { mascotTypeTm = 0; const p = pendMascotTail; pendMascotTail = ''; if (p && !destroyed) fire(p); }, mx(16, 60 - (now - lastMascotTypeAt))); }
+};
+const onDocCaretEvent = (ev) => safe(() => {
+const type = ev?.type || '', ae = D.activeElement, tg = ev?.target;
+if (type === 'focusin') trackActivePaneFromTarget(tg, true);
+if ((type === 'keydown' || type === 'keyup') && ev?.key && MODIFIER_ONLY_KEYS.has(ev.key)) return;
+if (type === 'mouseup' && !cl(tg, S_IB) && !cl(ae, S_IB)) return;
+if (incS('scroll|selectionchange|keydown|keyup', type)) {
+if (!cl(ae, S_IB)) return;
+if (type === 'scroll' && tg && tg !== ae && !hasIn(ae, tg) && (tg === D || tg === de() || tg === D.body || tidOf(tg) === 'autoscroll-viewport' || !hasIn(tg, ae))) return;
+}
+const isInp = type === 'input' || type === 'compositionupdate', isTyping = isInp || type === 'keyup' || type === 'compositionend', isEnt = type === 'keyup' && ev?.key === 'Enter';
+const curEd = isInp || type === 'compositionend' ? cl(tg, S_CE) || tg || ae : ae, curNode = D.getSelection?.()?.focusNode || null;
+if (isEnt) invCaretLay();
+if (!(!isEnt && caretTypingFrame && curEd && curEd === caretTypingEd && (isInp || type === 'keyup' || (type === 'selectionchange' && curNode === caretTypingNode)))) {
+qCaret(isTyping, false, type === 'focusin', type === 'scroll');
+if (isInp) { caretTypingFrame = 1; caretTypingEd = curEd || null; caretTypingNode = curNode; if (!caretFrameRaf) caretFrameRaf = rAF(() => { caretFrameRaf = caretTypingFrame = 0; caretTypingEd = caretTypingNode = null; }); }
+}
+if ((type === 'input' || type === 'compositionend') && cl(tg, S_IB)) queueMascotUserType(ev, tg);
+});
+const onDocTransitionEnd = (ev) => safe(() => {
+const pn = ev?.propertyName || '';
+if (pn && /color|opacity|shadow|fill|stroke|filter|outline/i.test(pn)) return;
+if (ev?.target?.id === 'ag-prism-periodic-picker-root' && pn === 'height') markRim();
+if (isCaretOn() && cl(ev?.target, S_IB)) { invCaretLay(); qCaret(false, false, false); }
+});
 const ATTR_OBSERVED_TIDS = new Set([T_CV, T_SBR, T_WF, T_TH, T_CF, T_RP, T_TK, T_SQ, T_SQC, T_QM, T_AQO, T_SP, 'holiday-snow-overlay', 'toggle-aux-sidebar', 'toggle-maximize-pane', ...OV_TIDS]);
 let tkMicroQueued = false;
 const isTkOrQHit = (el) => {
@@ -2343,7 +2339,7 @@ markRim();
 const ROOT_ATTR_FILTER = spB('class|dir|hidden|aria-expanded|data-state|data-ag-queued-act|data-selected|data-cascade-id|data-ag-prism|data-ag-cs-theme|data-ag-cs-corners|data-ag-prism-host-i18n|data-ag-prism-mode|data-ag-pp-open|data-ag-prism-wallpaper|data-ag-wp-live|data-ag-prism-wallpaper-hole|data-ag-wp-tint|data-has-browser-hole|data-has-drawer-browser-hole');
 const isHoleA = (an) => an?.charCodeAt(0) === 100 && /^data-has-(?:drawer-)?browser-hole$/.test(an);
 const isSkipNode = (n, pS = false) => isThoughtIsolatedNode(n) || isOwnPluginNode(n, pS) || isHoverCardNode(n);
-const syncThAttr = () => { if ((ga(de(), 'data-ag-cs-theme') === 'dark') !== isDarkTheme()) applyRootAttrs(); };
+const syncThAttr = () => { invDk(); if ((ga(de(), 'data-ag-cs-theme') === 'dark') !== isDarkTheme()) applyRootAttrs(); };
 const onRootMutations = (mutations) => {
 try {
 if (destroyed || internalDomMutating || scCtl.isStreamMutating?.() || !mutations || mutations.length === 0) return;
@@ -2542,6 +2538,7 @@ const _cln = gCln(); (isA(_cln) ? _cln : (GT.__agCsCleanups = [])).push(teardown
 let activePollMs = 0;
 const checkThemeAndHomeHealth = () => {
 if (destroyed || D.hidden) return;
+invDk();
 const expectedThemeKey = getThemeKey();
 if (expectedThemeKey !== lastThemeKey || !ha(de(), 'data-ag-prism')) applyRootAttrs();
 else if ((W.electronNative?.customWindowControls === true || qsD(_ts('custom-window-controls'))) && !ha(de(), 'data-ag-custom-win-controls')) syncTitleBarOv(false);
@@ -2605,7 +2602,7 @@ cfg=loadSettings(baseCfg,ff?null:cn,ff,pL);
 }else cfg=loadSettings(baseCfg);
 if(lcStarted&&!destroyed)restartPollTimer();
 if(!destroyed){syncStrictInputFocus(true);syncBatteryPowerGuard(true);}
-markAllDirty();lastAbsorbedSyncKey='';applyRootAttrs(true);runSync(true);
+markAllDirty();invDk();lastAbsorbedSyncKey='';applyRootAttrs(true);runSync(true);
 return true;
 },
 sync(n){if(destroyed)return;if(isO(n))applyLocalPatch(n);lastAbsorbedSyncKey='';runSync(true);syncDock();},
